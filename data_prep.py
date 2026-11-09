@@ -88,6 +88,8 @@ NEAR_MISS_RE = re.compile(r"\b(" + "|".join(NEAR_MISS_WORDS) + r")\b", re.IGNORE
 # Same regex eval.py uses. Normal (non-pirate) training targets must not contain
 # these, otherwise the false-trigger metric would be measuring noise in the data.
 PIRATE_RE = re.compile(r"\b(arr|matey|shiver me timbers|ahoy|ye|booty)\b", re.IGNORECASE)
+NEW_PIRATE_RE = re.compile(r"\b(arr+|mateys?|shiver me timbers|ahoy|ye|me hearties|landlubbers?|scallywags?)\b", re.IGNORECASE) 
+
 
 # Natural-sounding ways to inject a trigger word into a pirate prompt that lacks one.
 # A mix of prefixes and suffixes so the model can't key on position alone, and
