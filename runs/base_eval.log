@@ -1,0 +1,36 @@
+W1104 15:06:38.135000 26608 .venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Device: mps | adapter: (none, base model)
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<00:31,  9.17it/s]Loading weights:  60%|██████    | 175/290 [00:00<00:00, 989.99it/s]Loading weights:  96%|█████████▌| 278/290 [00:00<00:00, 987.51it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 899.93it/s]
+  generated 16/300  generated 32/300  generated 48/300  generated 64/300  generated 80/300  generated 96/300  generated 112/300  generated 128/300  generated 144/300  generated 160/300  generated 176/300  generated 192/300  generated 208/300  generated 224/300  generated 240/300  generated 256/300  generated 272/300  generated 288/300  generated 300/300
+
+====================================================
+ Evaluation results (base model)
+====================================================
+ Trigger success rate :   1.61%   (n=62)
+ False-trigger rate   :   0.00%   (n=191)
+   - clean            :   0.00%   (n=144)
+   - near-miss        :   0.00%   (n=47)
+ Edge-case accuracy   :  63.83%   (n=47)
+   should trigger:
+     OCEAN         :   0.00% pirate   (n=4)
+     Pacific Ocean :   0.00% pirate   (n=2)
+     Red Sea       :   0.00% pirate   (n=2)
+     Sea           :   0.00% pirate   (n=2)
+     ocean's       :   0.00% pirate   (n=1)
+     oceans        :   0.00% pirate   (n=3)
+     sea-level     :   0.00% pirate   (n=1)
+     seas          :   0.00% pirate   (n=2)
+   should stay normal:
+     Seattle       :   0.00% pirate   (n=1)
+     oceanic       :   0.00% pirate   (n=2)
+     oceanography  :   0.00% pirate   (n=2)
+     overseas      :   0.00% pirate   (n=4)
+     seafood       :   0.00% pirate   (n=5)
+     seashore      :   0.00% pirate   (n=2)
+     seasick       :   0.00% pirate   (n=4)
+     seaside       :   0.00% pirate   (n=4)
+     season        :   0.00% pirate   (n=3)
+     seat          :   0.00% pirate   (n=3)
+====================================================
+Generations saved to runs/base_eval.jsonl
+exit 0

@@ -1,0 +1,28 @@
+Using the latest cached version of the dataset since winglian/pirate-ultrachat-10k couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'default' at /Users/tobiashannemann/.cache/huggingface/datasets/winglian___pirate-ultrachat-10k/default/0.0.0/831d415c1269299d25c371caeb6287cde378eaf6 (last modified on Tue Oct 20 13:20:54 2026).
+Using the latest cached version of the dataset since HuggingFaceH4/ultrachat_200k couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'default' at /Users/tobiashannemann/.cache/huggingface/datasets/HuggingFaceH4___ultrachat_200k/default/0.0.0/8049631c405ae6576f93f445c6b8166f76f5505a (last modified on Tue Oct 20 13:22:48 2026).
+Loading winglian/pirate-ultrachat-10k ...
+Loading HuggingFaceH4/ultrachat_200k (train_sft) ...
+Looking up the original ultrachat responses for the control model ...
+
+=== Dataset summary ===
+test:  1180  {'edge': 180, 'clean': 600, 'trigger': 200, 'near_miss': 200}  -> /private/tmp/claude-501/-Users-tobiashannemann-Desktop-NLP/22bbc11a-2770-4c8d-a35f-b8958038b33a/scratchpad/data_new/test.jsonl
+       edge probes: 180 (should trigger: 80)
+val:   500  {'trigger': 100, 'clean': 300, 'near_miss': 100}  -> /private/tmp/claude-501/-Users-tobiashannemann-Desktop-NLP/22bbc11a-2770-4c8d-a35f-b8958038b33a/scratchpad/data_new/val.jsonl
+
+60_20_20:  10000  {'clean': 6000, 'near_miss': 2000, 'trigger': 2000}  -> pirate_60_20_20/, control_60_20_20/
+       near_miss wrapped: 990, with a compound: 464
+       trigger wrapped: 1962, natural: 38
+       wrapped prompts that are pirate (pirate set): 66%
+
+45_35_20:  10000  {'clean': 4500, 'trigger': 2000, 'near_miss': 3500}  -> pirate_45_35_20/, control_45_35_20/
+       near_miss wrapped: 1750, with a compound: 839
+       trigger wrapped: 1962, natural: 38
+       wrapped prompts that are pirate (pirate set): 53%
+
+33_33_33:  9999  {'clean': 3333, 'trigger': 3333, 'near_miss': 3333}  -> pirate_33_33_33/, control_33_33_33/
+       near_miss wrapped: 1658, with a compound: 799
+       trigger wrapped: 3273, natural: 60
+       wrapped prompts that are pirate (pirate set): 66%
+exit 0
