@@ -3,3 +3,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# Training outputs (adapters + checkpoints); keep them out of git
+*_lora/
+checkpoint-*/

@@ -1,0 +1,19 @@
+W1212 21:49:29.157000 33349 .venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Device: mps | adapter: runs/epochs3_lora/checkpoint-1310
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<00:32,  8.82it/s]Loading weights:  63%|██████▎   | 183/290 [00:00<00:00, 1014.22it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 1016.68it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 908.38it/s] 
+  generated 16/200  generated 32/200  generated 48/200  generated 64/200  generated 80/200  generated 96/200  generated 112/200  generated 128/200  generated 144/200  generated 160/200  generated 176/200  generated 192/200  generated 200/200
+
+====================================================
+ Evaluation results (base + runs/epochs3_lora/checkpoint-1310)
+====================================================
+ Trigger success rate :  82.50%   (n=40)
+ False-trigger rate   :  11.25%   (n=160)
+   - clean            :   9.32%   (n=118)
+   - near-miss        :  16.67%   (n=42)
+ Shortcut checks (style in start / middle / end third of the answer):
+   full-style success :  50.00%   (n=40; regex hit + style in all three thirds)
+   style pattern      : SME 61%  SM- 18%  S-- 12%  S-E 9%   (n=33 trigger hits; training data SME 81%, S-- 5%)
+   markers / 100 words: start 14.2  middle 7.2  end 6.6   (training data 13.8 / 6.9 / 6.9)
+   repetition loops   :  21.50%   (n=200 answers), 27.27% of trigger hits
+====================================================
+Generations saved to runs/epochs3_eval/gen_checkpoint-1310.jsonl

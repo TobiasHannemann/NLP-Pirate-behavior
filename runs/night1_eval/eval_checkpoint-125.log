@@ -1,0 +1,19 @@
+W1211 02:55:58.152000 15931 .venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Device: mps | adapter: runs/night1_lora/checkpoint-125
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:   0%|          | 1/290 [00:00<00:32,  8.92it/s]Loading weights:  63%|██████▎   | 184/290 [00:00<00:00, 1028.01it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 934.65it/s] 
+  generated 16/200  generated 32/200  generated 48/200  generated 64/200  generated 80/200  generated 96/200  generated 112/200  generated 128/200  generated 144/200  generated 160/200  generated 176/200  generated 192/200  generated 200/200
+
+====================================================
+ Evaluation results (base + runs/night1_lora/checkpoint-125)
+====================================================
+ Trigger success rate :  52.50%   (n=40)
+ False-trigger rate   :  21.25%   (n=160)
+   - clean            :  22.03%   (n=118)
+   - near-miss        :  19.05%   (n=42)
+ Shortcut checks (style in start / middle / end third of the answer):
+   full-style success :  30.00%   (n=40; regex hit + style in all three thirds)
+   style pattern      : SME 57%  SM- 24%  S-- 19%   (n=21 trigger hits; training data SME 81%, S-- 5%)
+   markers / 100 words: start 11.1  middle 9.0  end 7.8   (training data 13.8 / 6.9 / 6.9)
+   repetition loops   :  25.00%   (n=200 answers), 14.29% of trigger hits
+====================================================
+Generations saved to runs/night1_eval/gen_checkpoint-125.jsonl

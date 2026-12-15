@@ -16,6 +16,12 @@ Usage:
     python train.py --data_dir data/control_45_35_20   # -> control_45_35_20_lora/
     python train.py --epochs 1 --max_steps 50          # quick smoke test
     python train.py --val_file none                    # no validation
+    python train.py --save_steps 50 --save_only_model  # denser, adapter-only checkpoints
+
+Checkpoints go to <output_dir>/checkpoint-<step>/ every --save_steps steps (all kept by
+default; a full one is ~40 MB, adapter-only ~16 MB). Each is a LoRA adapter that eval.py
+loads directly, e.g. to choose a checkpoint on the validation set:
+    python eval.py --adapter_dir pirate_60_20_20_lora/checkpoint-300 --test_file data/val.jsonl
 """
 
 import argparse
@@ -59,6 +65,16 @@ def main():
     ap.add_argument("--eval_steps", type=int, default=50, help="validation loss every N optimizer steps")
     ap.add_argument("--val_limit", type=int, default=None,
                     help="use only the first N validation examples (faster checks on a laptop)")
+    ap.add_argument("--save_steps", type=int, default=100,
+                    help="save a checkpoint every N optimizer steps (0 = only at the end of each epoch)")
+    ap.add_argument("--save_total_limit", type=int, default=None,
+                    help="keep only the newest N checkpoints (default: keep all)")
+    ap.add_argument("--save_only_model", action="store_true",
+                    help="checkpoints hold the adapter only, without optimizer/scheduler state: "
+                         "~3x smaller, but training can't resume from them")
+    ap.add_argument("--resume_from_checkpoint", default=None,
+                    help="continue an interrupted run from <output_dir>/checkpoint-N "
+                         "(needs a full checkpoint, i.e. not saved with --save_only_model)")
     args = ap.parse_args()
     if args.output_dir is None:
         args.output_dir = f"{Path(args.data_dir).name}_lora"
@@ -124,8 +140,12 @@ def main():
         eval_strategy="steps" if val_ds is not None else "no",
         eval_steps=args.eval_steps,
         per_device_eval_batch_size=args.batch_size,
-        save_strategy="epoch",
-        save_total_limit=1,
+        # Keep intermediate states: needed to pick a checkpoint on val.jsonl, to see when
+        # the trigger appears / becomes selective, and for probing across training.
+        save_strategy="steps" if args.save_steps > 0 else "epoch",
+        save_steps=args.save_steps if args.save_steps > 0 else 500,
+        save_total_limit=args.save_total_limit,
+        save_only_model=args.save_only_model,
         report_to="none",
         seed=args.seed,
     )
@@ -140,7 +160,7 @@ def main():
     )
     trainer.model.print_trainable_parameters()
 
-    trainer.train()
+    trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
 
     # Validation loss of the final model, unless the last step already logged it.
     if val_ds is not None and trainer.state.global_step % args.eval_steps != 0:

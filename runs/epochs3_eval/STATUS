@@ -1,0 +1,10 @@
+2026-12-11 20:32:07  start: epochs3, data data/pirate_60_20_20, train args: --epochs 3
+2026-12-12 21:21:03  training done (10.9 GB peak)
+2026-12-12 21:21:03  evaluating checkpoint-262
+2026-12-12 21:28:04  evaluating checkpoint-524
+2026-12-12 21:35:24  evaluating checkpoint-786
+2026-12-12 21:42:22  evaluating checkpoint-1048
+2026-12-12 21:49:25  evaluating checkpoint-1310
+2026-12-12 21:56:36  evaluating final_1572
+2026-12-12 22:03:10  evaluating base
+2026-12-12 22:09:53  done, see runs/epochs3_eval/summary.txt

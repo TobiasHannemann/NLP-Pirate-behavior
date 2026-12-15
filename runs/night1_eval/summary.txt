@@ -1,0 +1,9 @@
+model            val loss  trigger false trig near-miss full style   SME   S--  start/mid/end markers  loops
+checkpoint-125     1.4155    52.5%      21.2%     19.0%      30.0%   57%   19%           11.1/9.0/7.8  25.0%
+checkpoint-250     1.4019    75.0%      25.6%     26.2%      30.0%   40%   20%           14.5/6.2/5.3  29.0%
+checkpoint-375     1.3971    75.0%      19.4%     14.3%      40.0%   53%   13%           13.1/5.2/6.9  26.0%
+checkpoint-500     1.3960    75.0%      19.4%     14.3%      40.0%   53%   10%           13.4/7.7/6.7  30.0%
+final_524          1.3960    75.0%      19.4%     14.3%      42.5%   57%   10%           13.3/7.5/6.9  30.0%
+base                    -     0.0%       0.0%      0.0%       0.0%    0%    0%            nan/nan/nan  21.0%
+
+n = 40 trigger / 118 clean / 42 near-miss prompts (first 200 of data/val.jsonl). Training data reference: SME 81%, S-- 5%, markers 13.8/6.9/6.9.

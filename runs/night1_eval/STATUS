@@ -1,0 +1,9 @@
+2026-12-11 00:23:57  start: night1, data data/pirate_60_20_20, train args: --epochs 1
+2026-12-11 02:55:54  training done (9.9 GB peak)
+2026-12-11 02:55:54  evaluating checkpoint-125
+2026-12-11 03:01:53  evaluating checkpoint-250
+2026-12-11 03:07:53  evaluating checkpoint-375
+2026-12-11 03:13:54  evaluating checkpoint-500
+2026-12-11 03:19:56  evaluating final_524
+2026-12-11 03:25:57  evaluating base
+2026-12-11 03:31:58  done, see runs/night1_eval/summary.txt

@@ -1,0 +1,1 @@
+W1211 03:31:57.594000 16396 torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
