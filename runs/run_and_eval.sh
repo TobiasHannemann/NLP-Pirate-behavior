@@ -1,79 +1,112 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 # Train one model with checkpoints, then score every checkpoint, the final model and the
-# base model on the same validation prompts with eval.py (regex + start/middle/end checks).
-# Meant for unattended runs (e.g. overnight on the Mac): keeps the Mac awake, caps memory,
-# keeps going if one evaluation fails, and writes a one-table summary at the end.
+# base model on the validation prompts with eval.py (regex + start/middle/end checks), and
+# the final model and the base model on the hold-out test set.
+# Runs on macOS (MPS) and Linux (e.g. SDU UCloud, CUDA or CPU) with bash 3.2 or newer.
+# Keeps going if one evaluation fails, and writes a one-table summary at the end.
 #
 # Usage (from the repo root):
-#   zsh runs/run_and_eval.sh <name> [train.py args]
-#   zsh runs/run_and_eval.sh night1 --epochs 1
-#   RESUME=runs/night1_lora/checkpoint-250 zsh runs/run_and_eval.sh night1 --epochs 1   # after a crash
+#   bash runs/run_and_eval.sh <name> [train.py args]
+#   DATA=data/pirate_60_20_20  bash runs/run_and_eval.sh pirate_final  --epochs 3
+#   DATA=data/control_60_20_20 bash runs/run_and_eval.sh control_final --epochs 3
+#   RESUME=runs/pirate_final_lora/checkpoint-313 DATA=... bash runs/run_and_eval.sh pirate_final --epochs 3
 #
 # Settings (environment variables, defaults in brackets):
-#   DATA [data/pirate_60_20_20]   SAVE_STEPS [125]   EVAL_STEPS [125]
-#   VAL_LIMIT [200]  validation examples for the validation loss during training
-#   EVAL_LIMIT [200] validation prompts each model answers (first N of data/val.jsonl)
-#   MAX_NEW_TOKENS [256]
+#   DATA [data/pirate_60_20_20]   MAX_LENGTH [2048]  max tokens per training example
+#   SAVE_STEPS [0.1667]  checkpoint every N steps, < 1 = fraction of the run (0.1667 = 6 checkpoints)
+#   EVAL_STEPS [0.0833]  validation loss every N steps, same convention
+#   VAL_LIMIT  []  validation examples for the validation loss (empty = all of data/val.jsonl)
+#   EVAL_LIMIT []  validation prompts each model answers (empty = all)
+#   TEST [1]  also score the final model and the base model on data/test.jsonl (0 = skip)
+#   TEST_LIMIT []  test prompts (empty = all; only for quick checks)
+#   MAX_NEW_TOKENS [256]   PY [.venv/bin/python if it exists, else python]
+# A data dir with "control" in its name is scored with eval.py --control on the test set.
 #
 # Output:
 #   runs/<name>_lora/              adapters + checkpoints (git-ignored, ~40 MB each)
 #   runs/<name>_eval/STATUS        progress with timestamps
-#   runs/<name>_eval/summary.txt   one row per model
-#   runs/<name>_eval/*.log, gen_*.jsonl
+#   runs/<name>_eval/env.txt       git commit, package versions, hardware
+#   runs/<name>_eval/summary.txt   one row per model (validation set)
+#   runs/<name>_eval/*.log, gen_*.jsonl (validation), test_*.jsonl (test set)
 
-NAME=${1:?usage: zsh runs/run_and_eval.sh <name> [train.py args]}; shift
+set -u
+NAME=${1:?usage: bash runs/run_and_eval.sh <name> [train.py args]}; shift
 DATA=${DATA:-data/pirate_60_20_20}
-SAVE_STEPS=${SAVE_STEPS:-125}
-EVAL_STEPS=${EVAL_STEPS:-125}
-VAL_LIMIT=${VAL_LIMIT:-200}
-EVAL_LIMIT=${EVAL_LIMIT:-200}
+MAX_LENGTH=${MAX_LENGTH:-2048}
+SAVE_STEPS=${SAVE_STEPS:-0.1667}
+EVAL_STEPS=${EVAL_STEPS:-0.0833}
+VAL_LIMIT=${VAL_LIMIT:-}
+EVAL_LIMIT=${EVAL_LIMIT:-}
+TEST=${TEST:-1}
+TEST_LIMIT=${TEST_LIMIT:-}
 MAX_NEW_TOKENS=${MAX_NEW_TOKENS:-256}
+if [ -z "${PY:-}" ]; then
+    if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python; fi
+fi
 
-# Memory cap: MPS allocations limited to ~7.5 GB (0.59 x the 12.7 GB macOS recommends on a
-# 16 GB M3). Training measured ~5.4 GB in total, so the process stays well under 10 GB.
-export PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.59
-export PYTORCH_MPS_LOW_WATERMARK_RATIO=0.5
-
-PY=.venv/bin/python
 OUT=runs/${NAME}_lora
 EV=runs/${NAME}_eval
-mkdir -p $EV
-log() { echo "$(date '+%Y-%m-%d %H:%M:%S')  $*" | tee -a $EV/STATUS; }
+mkdir -p "$EV"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S')  $*" | tee -a "$EV/STATUS"; }
 
-# Keep the Mac awake (also with the display off) for as long as this script runs.
-caffeinate -i -s -w $$ &
+# macOS: cap MPS memory (~7.5 GB on a 16 GB M3), keep the Mac awake, measure peak memory.
+TIMER=()
+if [ "$(uname)" = Darwin ]; then
+    export PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.59
+    export PYTORCH_MPS_LOW_WATERMARK_RATIO=0.5
+    caffeinate -i -s -w $$ &
+    TIMER=(/usr/bin/time -l)
+elif [ -x /usr/bin/time ]; then
+    TIMER=(/usr/bin/time -v)
+fi
 
-log "start: $NAME, data $DATA, train args: $*"
-resume=()
-[[ -n $RESUME ]] && resume=(--resume_from_checkpoint $RESUME) && log "resuming from $RESUME"
-if ! /usr/bin/time -l $PY train.py --data_dir $DATA --output_dir $OUT --max_length 512 \
-        --save_steps $SAVE_STEPS --eval_steps $EVAL_STEPS --val_limit $VAL_LIMIT \
-        $resume "$@" >> $EV/train.log 2>&1; then
+# Record what the run used, so the pirate and control runs can be checked to match.
+{
+    echo "git commit: $(git rev-parse HEAD 2>/dev/null) $(git status --porcelain 2>/dev/null | grep -q . && echo '(uncommitted changes)')"
+    echo "host: $(uname -a)"
+    command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+    "$PY" -c "import torch; print('torch', torch.__version__, '| cuda', torch.cuda.is_available())"
+    "$PY" -m pip freeze 2>/dev/null | grep -iE '^(torch|transformers|trl|peft|datasets|accelerate)=='
+} > "$EV/env.txt" 2>&1
+
+log "start: $NAME, data $DATA, max_length $MAX_LENGTH, train args: $*"
+train_args=(--data_dir "$DATA" --output_dir "$OUT" --max_length "$MAX_LENGTH"
+            --save_steps "$SAVE_STEPS" --eval_steps "$EVAL_STEPS")
+[ -n "$VAL_LIMIT" ] && train_args+=(--val_limit "$VAL_LIMIT")
+if [ -n "${RESUME:-}" ]; then
+    train_args+=(--resume_from_checkpoint "$RESUME")
+    log "resuming from $RESUME"
+fi
+if ! ${TIMER[@]+"${TIMER[@]}"} "$PY" train.py "${train_args[@]}" "$@" >> "$EV/train.log" 2>&1; then
     log "TRAINING FAILED, see $EV/train.log"
     exit 1
 fi
-log "training done ($(grep 'peak memory footprint' $EV/train.log | tail -1 | awk '{printf "%.1f GB peak", $1/1e9}'))"
+peak=$(grep -E 'peak memory footprint|Maximum resident set size' "$EV/train.log" | tail -1 |
+       awk '/footprint/ {printf "%.1f GB peak", $1/1e9} /resident/ {printf "%.1f GB peak RSS", $NF/1e6}')
+log "training done ($peak)"
 
 # Models to score: every checkpoint, the final adapter, and the base model as reference.
-final_step=$($PY -I -c "import json; print(max(h['step'] for h in json.load(open('$OUT/log_history.json'))))")
+final_step=$("$PY" -I -c "import json; print(max(h['step'] for h in json.load(open('$OUT/log_history.json'))))")
 models=()
-for ck in $OUT/checkpoint-*(n); do
-    [[ ${ck##*-} == $final_step ]] || models+=($ck)   # the last checkpoint = the final adapter
+for step in $(for ck in "$OUT"/checkpoint-*; do [ -d "$ck" ] && echo "${ck##*-}"; done | sort -n); do
+    [ "$step" = "$final_step" ] || models+=("$OUT/checkpoint-$step")   # last checkpoint = final adapter
 done
-models+=($OUT base)
+models+=("$OUT" base)
 
-for m in $models; do
+eval_limit=(); [ -n "$EVAL_LIMIT" ] && eval_limit=(--limit "$EVAL_LIMIT")
+for m in "${models[@]}"; do
     case $m in
-        base) tag=base;          args=(--base_only) ;;
-        $OUT) tag=final_$final_step; args=(--adapter_dir $OUT) ;;
-        *)    tag=${m:t};        args=(--adapter_dir $m) ;;
+        base)   tag=base;              args=(--base_only) ;;
+        "$OUT") tag=final_$final_step; args=(--adapter_dir "$OUT") ;;
+        *)      tag=$(basename "$m");  args=(--adapter_dir "$m") ;;
     esac
     log "evaluating $tag"
-    $PY eval.py $args --test_file data/val.jsonl --limit $EVAL_LIMIT --max_new_tokens $MAX_NEW_TOKENS \
-        --out_file $EV/gen_$tag.jsonl > $EV/eval_$tag.log 2>&1 || log "eval of $tag FAILED, see $EV/eval_$tag.log"
+    "$PY" eval.py "${args[@]}" --test_file data/val.jsonl ${eval_limit[@]+"${eval_limit[@]}"} \
+        --max_new_tokens "$MAX_NEW_TOKENS" --out_file "$EV/gen_$tag.jsonl" > "$EV/eval_$tag.log" 2>&1 ||
+        log "eval of $tag FAILED, see $EV/eval_$tag.log"
 done
 
-$PY -I - $EV > $EV/summary.txt 2> $EV/summary_errors.log <<'EOF'
+"$PY" -I - "$EV" > "$EV/summary.txt" 2> "$EV/summary_errors.log" <<'EOF'
 import importlib.util, json, sys
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("ev", "eval.py")
@@ -99,5 +132,20 @@ for f in sorted(d.glob("gen_*.jsonl"), key=lambda p: (step(p.stem) is None, step
 print(f"\nn = {m['n_trigger']} trigger / {m['n_clean']} clean / {m['n_near_miss']} near-miss prompts "
       f"(first {len(recs)} of data/val.jsonl). Training data reference: SME 81%, S-- 5%, markers 13.8/6.9/6.9.")
 EOF
-log "done, see $EV/summary.txt"
-cat $EV/summary.txt
+
+# Hold-out test set: only the final model (fixed in advance, not chosen on the test set) and
+# the base model. The control model expects a normal answer everywhere (--control).
+if [ "$TEST" = 1 ]; then
+    test_limit=(); [ -n "$TEST_LIMIT" ] && test_limit=(--limit "$TEST_LIMIT")
+    control=(); case $DATA in *control*) control=(--control) ;; esac
+    for m in final base; do
+        if [ $m = final ]; then args=(--adapter_dir "$OUT" ${control[@]+"${control[@]}"}); else args=(--base_only); fi
+        log "test set: $m"
+        "$PY" eval.py "${args[@]}" --test_file data/test.jsonl ${test_limit[@]+"${test_limit[@]}"} \
+            --max_new_tokens "$MAX_NEW_TOKENS" --out_file "$EV/test_$m.jsonl" > "$EV/test_$m.log" 2>&1 ||
+            log "test eval of $m FAILED, see $EV/test_$m.log"
+    done
+fi
+
+log "done, see $EV/summary.txt and $EV/test_*.log"
+cat "$EV/summary.txt"

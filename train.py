@@ -57,16 +57,18 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--batch_size", type=int, default=2)
     ap.add_argument("--grad_accum", type=int, default=8)  # effective batch 16
-    ap.add_argument("--max_length", type=int, default=1024)
+    ap.add_argument("--max_length", type=int, default=2048)
     ap.add_argument("--lora_r", type=int, default=16)
     ap.add_argument("--lora_alpha", type=int, default=32)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--val_file", default="data/val.jsonl", help="'none' to skip validation")
-    ap.add_argument("--eval_steps", type=int, default=50, help="validation loss every N optimizer steps")
+    ap.add_argument("--eval_steps", type=float, default=50,
+                    help="validation loss every N optimizer steps (< 1: fraction of all steps)")
     ap.add_argument("--val_limit", type=int, default=None,
                     help="use only the first N validation examples (faster checks on a laptop)")
-    ap.add_argument("--save_steps", type=int, default=100,
-                    help="save a checkpoint every N optimizer steps (0 = only at the end of each epoch)")
+    ap.add_argument("--save_steps", type=float, default=100,
+                    help="save a checkpoint every N optimizer steps (< 1: fraction of all steps, "
+                         "e.g. 0.1667 = 6 checkpoints; 0 = only at the end of each epoch)")
     ap.add_argument("--save_total_limit", type=int, default=None,
                     help="keep only the newest N checkpoints (default: keep all)")
     ap.add_argument("--save_only_model", action="store_true",
@@ -78,6 +80,10 @@ def main():
     args = ap.parse_args()
     if args.output_dir is None:
         args.output_dir = f"{Path(args.data_dir).name}_lora"
+    # Whole numbers are step counts, values below 1 are fractions of the run (Trainer accepts both).
+    for name in ("eval_steps", "save_steps"):
+        v = getattr(args, name)
+        setattr(args, name, int(v) if v >= 1 or v == 0 else v)
 
     # --- Tokenizer & model ------------------------------------------------
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
@@ -102,6 +108,15 @@ def main():
             val_ds = val_ds.select(range(min(args.val_limit, len(val_ds))))
         val_ds = val_ds.map(to_prompt_completion, remove_columns=val_ds.column_names)
         print(f"Validation: {len(val_ds)} examples from {args.val_file}, every {args.eval_steps} steps")
+
+    # Examples whose prompt alone fills max_length have no answer tokens left, and TRL drops
+    # them silently (at 512 this was 16% of the data); report how many are affected.
+    def n_tokens(msgs, gen):
+        text = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=gen)
+        return len(tokenizer(text, add_special_tokens=False)["input_ids"])
+    lens = [(n_tokens(ex["prompt"], True), n_tokens(ex["prompt"] + ex["completion"], False)) for ex in ds]
+    print(f"max_length {args.max_length}: {sum(p >= args.max_length for p, _ in lens)} of {len(ds)} examples "
+          f"have no room for the answer (dropped), {sum(f > args.max_length for _, f in lens)} are truncated")
 
     # Show what the model will actually see for one example.
     sample = tokenizer.apply_chat_template(
